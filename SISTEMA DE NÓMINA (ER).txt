@@ -1,0 +1,205 @@
+ ============================================================
+// SISTEMA DE NÓMINA MULTIEMPRESA — Modelo ER
+// Proyecto: Aplicativo de Nómina y Registro de Empleados
+// Analista: Diego Fernando Tintinago Piamba
+// Versión: borrador 23-06-2026
+// Pegar en: https://dbdiagram.io/d
+// ============================================================
+
+Table EMPRESA {
+  empresa_id        int           [pk, increment]
+  nit               varchar(20)   [unique, not null, note: "NIT único por empresa"]
+  razon_social      varchar(200)  [not null]
+  nombre_comercial  varchar(200)
+  direccion         varchar(300)  [not null]
+  municipio         varchar(100)  [not null]
+  departamento      varchar(100)  [not null]
+  telefono          varchar(20)
+  email_contacto    varchar(100)
+  representante_legal varchar(200)
+  caja_compensacion varchar(100)  [note: "COMFAMA para todas — Q33"]
+  clase_riesgo_arl  char(1)       [note: "I=internos / IV=domiciliarios — Q31/Q32"]
+  aplica_exoneracion_ley1607 boolean [note: "TRUE para todas las 17 empresas — Q30"]
+  activa            boolean       [not null, default: true]
+  fecha_creacion    timestamp     [not null]
+  fecha_actualizacion timestamp
+}
+
+Table USUARIO {
+  usuario_id        int           [pk, increment]
+  empresa_id        int           [note: "NULL para usuarios multi-empresa"]
+  nombre            varchar(100)  [not null]
+  correo            varchar(100)  [unique, not null]
+  rol               varchar(30)   [not null, note: "ADMINISTRADOR / LIQUIDADOR_NOMINA / CONTABLE / SST / GERENCIA / EMPLEADO"]
+  estado            varchar(20)   [not null, note: "ACTIVO / INACTIVO / BLOQUEADO"]
+  intentos_fallidos int           [not null, default: 0]
+  ultimo_acceso     timestamp
+  fecha_creacion    timestamp     [not null]
+}
+
+Table EMPLEADO {
+  empleado_id           int          [pk, increment]
+  empresa_id            int          [not null, ref: > EMPRESA.empresa_id]
+  codigo_interno        varchar(20)  [unique, not null]
+  tipo_documento        varchar(5)   [not null, note: "CC / CE / PA / TI / NIT"]
+  numero_documento      varchar(20)  [not null]
+  nombres               varchar(100) [not null]
+  apellidos             varchar(100) [not null]
+  fecha_nacimiento      date         [not null]
+  lugar_nacimiento      varchar(100)
+  fecha_ingreso         date         [not null]
+  fecha_retiro          date         [note: "NULL si está activo"]
+  direccion_residencia  varchar(300)
+  municipio_residencia  varchar(100)
+  telefono_1            varchar(20)
+  telefono_2            varchar(20)
+  correo_electronico    varchar(100) [not null]
+  eps                   varchar(100) [not null]
+  fondo_pension         varchar(100) [not null]
+  arl                   varchar(100) [not null]
+  fondo_cesantias       varchar(100) [not null, note: "Porvenir / Protección / FNA / Colfondos — Q37"]
+  numero_cuenta_bancaria varchar(50) [not null]
+  tipo_cuenta           varchar(10)  [note: "AHORROS / CORRIENTE"]
+  banco                 varchar(100)
+  estado                varchar(10)  [not null, note: "ACTIVO / INACTIVO"]
+  creado_por            int          [not null, ref: > USUARIO.usuario_id]
+  fecha_creacion        timestamp    [not null]
+  actualizado_por       int          [ref: > USUARIO.usuario_id]
+  fecha_actualizacion   timestamp
+
+  indexes {
+    (empresa_id, numero_documento) [unique]
+  }
+}
+
+Table CONTRATO {
+  contrato_id           int           [pk, increment]
+  empleado_id           int           [not null, ref: > EMPLEADO.empleado_id]
+  empresa_id            int           [not null, ref: > EMPRESA.empresa_id]
+  tipo_contrato         varchar(30)   [not null, note: "TERMINO_FIJO / TERMINO_INDEFINIDO / OBRA_LABOR / APRENDIZAJE_SENA / PRESTACION_SERVICIOS"]
+  cargo                 varchar(100)  [not null]
+  area                  varchar(100)  [not null]
+  salario_basico        decimal(15,2) [not null, note: "No puede ser < SMLMV (advertencia RN-05)"]
+  tipo_salario          varchar(15)   [not null, note: "ORDINARIO / INTEGRAL — Q59: solo ORDINARIO actualmente"]
+  jornada_horas_semana  int           [not null, note: "220 h/mes pactadas — Q6"]
+  fecha_inicio          date          [not null]
+  fecha_fin             date          [note: "NULL para indefinido"]
+  periodo_prueba_dias   int           [note: "18 días para todos los contratos — Q46"]
+  estado                varchar(25)   [not null, note: "BORRADOR / ACTIVO / VENCIDO / TERMINADO"]
+  causal_terminacion    varchar(200)
+  fecha_terminacion     date
+  creado_por            int           [not null, ref: > USUARIO.usuario_id]
+  fecha_creacion        timestamp     [not null]
+}
+
+Table CONCEPTO_NOMINA {
+  concepto_id           int          [pk, increment]
+  codigo                varchar(10)  [unique, not null, note: "Ej: DEV-001, DED-001, APO-001"]
+  nombre                varchar(100) [not null]
+  tipo                  varchar(25)  [not null, note: "DEVENGADO / DEDUCCION_EMPLEADO / APORTE_PATRONAL / PROVISION"]
+  naturaleza_salarial   boolean      [not null]
+  base_calculo          varchar(25)  [not null, note: "SALARIO_BASICO / IBC / SALARIO_INTEGRAL / VALOR_FIJO / VARIABLE / TOTAL_NOMINA"]
+  formula_referencia    varchar(200)
+  periodicidad          varchar(15)  [not null, note: "POR_PERIODO / MENSUAL / ANUAL / UNA_VEZ"]
+  afecta_prestaciones   boolean      [not null]
+  afecta_seguridad_social boolean    [not null]
+  afecta_retencion      boolean      [not null]
+  cuenta_debito         varchar(20)  [note: "Código PUC — Q76"]
+  cuenta_credito        varchar(20)  [note: "Código PUC — Q76"]
+  centro_costo          varchar(10)  [not null, note: "SI / NO / HEREDADO"]
+  editable_manual       boolean      [not null]
+  tope_minimo           decimal(15,2)
+  tope_maximo           decimal(15,2)
+  activo                boolean      [not null, default: true]
+  vigencia_desde        date         [not null]
+  vigencia_hasta        date         [note: "NULL = sin vencimiento"]
+}
+
+Table PARAMETRO_NORMATIVO {
+  parametro_id          int           [pk, increment]
+  codigo                varchar(50)   [not null, note: "SMLMV / UVT / PCT_SALUD_EMP / PCT_PENSION_EMP..."]
+  nombre                varchar(100)  [not null]
+  valor                 decimal(15,4) [not null]
+  tipo_valor            varchar(15)   [not null, note: "PESOS / PORCENTAJE / DIAS / FACTOR"]
+  vigencia_desde        date          [not null]
+  vigencia_hasta        date          [note: "NULL = vigente hasta nuevo decreto"]
+  fuente_normativa      varchar(200)  [note: "Ej: Decreto 0159 del 19-02-2026"]
+  creado_por            int           [not null, ref: > USUARIO.usuario_id]
+  fecha_creacion        timestamp     [not null]
+}
+
+Table PERIODO_NOMINA {
+  periodo_id            int          [pk, increment]
+  empresa_id            int          [not null, ref: > EMPRESA.empresa_id]
+  tipo_periodo          varchar(25)  [not null, note: "QUINCENAL / MENSUAL_CONSOLIDADO"]
+  fecha_inicio          date         [not null]
+  fecha_fin             date         [not null]
+  anio                  int          [not null]
+  mes                   int          [not null, note: "1-12"]
+  quincena              int          [note: "1 ó 2 — solo para QUINCENAL"]
+  estado                varchar(30)  [not null, note: "ABIERTO / EN_PROCESO / PENDIENTE_APROBACION / APROBADO / CERRADO"]
+  procesado_por         int          [ref: > USUARIO.usuario_id]
+  aprobado_por          int          [ref: > USUARIO.usuario_id]
+  fecha_aprobacion      timestamp
+  fecha_cierre          timestamp
+}
+
+Table LIQUIDACION_NOMINA {
+  liquidacion_id            int           [pk, increment]
+  periodo_id                int           [not null, ref: > PERIODO_NOMINA.periodo_id]
+  empresa_id                int           [not null, ref: > EMPRESA.empresa_id]
+  es_complementaria         boolean       [not null, default: false]
+  liquidacion_original_id   int           [ref: > LIQUIDACION_NOMINA.liquidacion_id, note: "Solo si es complementaria"]
+  total_devengado           decimal(15,2) [not null]
+  total_deducciones         decimal(15,2) [not null]
+  total_neto                decimal(15,2) [not null]
+  total_aportes_patronal    decimal(15,2)
+  estado                    varchar(25)   [not null, note: "BORRADOR / CALCULADA / APROBADA / PAGADA / CONTABILIZADA"]
+  fecha_creacion            timestamp     [not null]
+}
+
+Table DETALLE_LIQUIDACION {
+  detalle_id            int           [pk, increment]
+  liquidacion_id        int           [not null, ref: > LIQUIDACION_NOMINA.liquidacion_id]
+  empleado_id           int           [not null, ref: > EMPLEADO.empleado_id]
+  concepto_id           int           [not null, ref: > CONCEPTO_NOMINA.concepto_id]
+  dias_aplicados        decimal(5,2)
+  cantidad              decimal(10,3) [note: "Horas, unidades, etc."]
+  valor_base            decimal(15,2) [note: "Salario, IBC, etc."]
+  porcentaje            decimal(7,4)  [note: "% aplicado"]
+  valor_calculado       decimal(15,2) [not null]
+  valor_manual_override decimal(15,2) [note: "Si el liquidador ajustó manualmente"]
+  justificacion_override text         [note: "Obligatoria si hay override"]
+  novedad_id            int           [ref: > NOVEDAD.novedad_id, note: "Si viene de una novedad"]
+}
+
+Table NOVEDAD {
+  novedad_id            int          [pk, increment]
+  empleado_id           int          [not null, ref: > EMPLEADO.empleado_id]
+  empresa_id            int          [not null, ref: > EMPRESA.empresa_id]
+  periodo_id            int          [not null, ref: > PERIODO_NOMINA.periodo_id]
+  tipo_novedad          varchar(30)  [not null, note: "INCAPACIDAD_EPS / ACCIDENTE_ARL / LIC_MATERNIDAD / LIC_PATERNIDAD / LIC_LUTO / VACACIONES / PERMISO_REMUNERADO / PERMISO_NO_REMUNERADO / HORA_EXTRA_DIURNA / HORA_EXTRA_NOCTURNA / RECARGO_NOCTURNO / RECARGO_DOMINICAL / BONIFICACION / EMBARGO / OTRO"]
+  fecha_inicio          date         [not null]
+  fecha_fin             date
+  cantidad              decimal(10,3) [note: "Horas, días o valor según tipo"]
+  descripcion           text
+  soporte_adjunto       varchar(300)
+  estado                varchar(25)  [not null, note: "PENDIENTE / PENDIENTE_SOPORTE / APROBADA / RECHAZADA / APLICADA"]
+  creado_por            int          [not null, ref: > USUARIO.usuario_id]
+  aprobado_por          int          [ref: > USUARIO.usuario_id]
+  fecha_creacion        timestamp    [not null]
+  fecha_aprobacion      timestamp
+}
+
+Table BITACORA_AUDITORIA {
+  log_id                bigint       [pk, increment]
+  usuario_id            int          [not null, ref: > USUARIO.usuario_id]
+  fecha_hora            timestamp    [not null]
+  modulo                varchar(50)  [not null, note: "Empleados / Contratos / Nomina / Contabilidad..."]
+  operacion             varchar(20)  [not null, note: "CREAR / EDITAR / ELIMINAR / CONSULTAR / APROBAR / RECHAZAR / CERRAR / EXPORTAR / LOGIN / LOGOUT"]
+  entidad_afectada      varchar(50)
+  registro_id           int
+  valor_anterior        text         [note: "JSON con datos anteriores"]
+  valor_nuevo           text         [note: "JSON con datos nuevos"]
+  ip_origen             varchar(50)
+}
